@@ -12,6 +12,7 @@ extension Color {
                   blue: Double(value & 0xFF) / 255)
     }
 
+    static let fightAccent = Color(hex: "C8963E")
     static let pageBackground = Color(.systemGroupedBackground)
     static let cardBackground = Color(.secondarySystemGroupedBackground)
 }
@@ -138,5 +139,39 @@ extension View {
                     .stroke((highlight ?? Color.primary).opacity(highlight == nil ? 0.06 : 0.4), lineWidth: 1)
             )
             .shadow(color: Color.black.opacity(0.06), radius: 8, x: 0, y: 3)
+    }
+}
+
+
+/// Two-sided win-probability bar; the favorite is drawn in the accent color.
+struct SplitBar: View {
+    let leftLabel: String
+    let rightLabel: String
+    let leftProbability: Double
+    let accent: Color
+
+    var body: some View {
+        let leftFavored = leftProbability >= 0.5
+        VStack(spacing: 6) {
+            HStack {
+                Text("\(leftLabel) \(Int((leftProbability * 100).rounded()))%")
+                Spacer()
+                Text("\(Int(((1 - leftProbability) * 100).rounded()))% \(rightLabel)")
+            }
+            .font(.caption.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+
+            GeometryReader { geo in
+                HStack(spacing: 3) {
+                    Capsule()
+                        .fill(leftFavored ? accent : Color.gray.opacity(0.35))
+                        .frame(width: max(geo.size.width * leftProbability - 1.5, 6))
+                    Capsule()
+                        .fill(leftFavored ? Color.gray.opacity(0.35) : accent)
+                }
+            }
+            .frame(height: 8)
+        }
     }
 }

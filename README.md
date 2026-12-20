@@ -6,7 +6,7 @@ It ships with **fictional sample teams** so it runs immediately. Swap in real da
 
 ## What the app shows
 
-The home screen (**Games Now**) lists every game in progress or still to play today across the NBA, WNBA, NFL, MLB, NHL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1, MLS and the Champions League, grouped by sport with filter chips at the top. Each card shows the live score, the model's pick, the sportsbook line when ESPN has one, and the injury report for both teams. It refreshes every minute; pull down to force a full reload. The sliders button opens the **Matchup lab** for picking any two teams, editing player ratings and tuning the model.
+The home screen (**Games Now**) lists every game in progress or still to play today across the NBA, WNBA, NFL, MLB, NHL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1, MLS and the Champions League, plus UFC fight cards (MMA), grouped by sport with filter chips at the top. MMA picks come from career records only; the app has no boxing source yet because ESPN's public feed doesn't appear to cover it. Each card shows the live score, the model's pick, the sportsbook line when ESPN has one, and the injury report for both teams. It refreshes every minute; pull down to force a full reload. The sliders button opens the **Matchup lab** for picking any two teams, editing player ratings and tuning the model.
 
 ## Run it
 

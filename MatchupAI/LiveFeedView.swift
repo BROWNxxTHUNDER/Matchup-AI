@@ -1,10 +1,15 @@
 import SwiftUI
 
+enum FeedFilter: Hashable {
+    case sport(Sport)
+    case fighting
+}
+
 struct LiveFeedView: View {
     @StateObject private var vm = LiveFeedViewModel()
     @State private var selected: FeedItem?
     @State private var showLab = false
-    @State private var filter: Sport?
+    @State private var filter: FeedFilter?
 
     // MARK: Derived
 
@@ -12,17 +17,35 @@ struct LiveFeedView: View {
         Sport.allCases.filter { sport in vm.items.contains { $0.league.sport == sport } }
     }
 
-    /// Ignore a filter whose sport has no games anymore.
-    private var activeFilter: Sport? {
-        guard let filter, sportsPresent.contains(filter) else { return nil }
+    private var hasFighting: Bool { !vm.bouts.isEmpty }
+
+    private var availableFilters: [FeedFilter] {
+        sportsPresent.map { FeedFilter.sport($0) } + (hasFighting ? [FeedFilter.fighting] : [])
+    }
+
+    /// Ignore a filter whose games have gone away.
+    private var activeFilter: FeedFilter? {
+        guard let filter, availableFilters.contains(filter) else { return nil }
         return filter
     }
 
     private var visibleSports: [Sport] {
-        activeFilter.map { [$0] } ?? sportsPresent
+        switch activeFilter {
+        case .none: return sportsPresent
+        case .some(.sport(let sport)): return [sport]
+        case .some(.fighting): return []
+        }
     }
 
-    private var liveCount: Int { vm.items.filter { $0.game.isLive }.count }
+    private var showFighting: Bool {
+        hasFighting && (activeFilter == nil || activeFilter == .fighting)
+    }
+
+    private var totalCount: Int { vm.items.count + vm.bouts.count }
+
+    private var liveCount: Int {
+        vm.items.filter { $0.game.isLive }.count + vm.bouts.filter { $0.isLive }.count
+    }
 
     // MARK: Body
 
@@ -30,7 +53,7 @@ struct LiveFeedView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if !vm.items.isEmpty {
+                    if totalCount > 0 {
                         summary
                         filterBar
                     }
@@ -75,7 +98,7 @@ struct LiveFeedView: View {
                     .font(.subheadline.weight(.semibold))
                 Text("·").foregroundStyle(.secondary)
             }
-            Text("\(vm.items.count) games today")
+            Text("\(totalCount) on the schedule")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -87,17 +110,26 @@ struct LiveFeedView: View {
                 Button { filter = nil } label: {
                     SportChip(title: "All",
                               symbol: "square.grid.2x2.fill",
-                              count: vm.items.count,
+                              count: totalCount,
                               color: .accentColor,
                               selected: activeFilter == nil)
                 }
                 ForEach(sportsPresent) { sport in
-                    Button { filter = sport } label: {
+                    Button { filter = .sport(sport) } label: {
                         SportChip(title: sport.displayName,
                                   symbol: sport.symbol,
                                   count: vm.items.filter { $0.league.sport == sport }.count,
                                   color: sport.accent,
-                                  selected: activeFilter == sport)
+                                  selected: activeFilter == .sport(sport))
+                    }
+                }
+                if hasFighting {
+                    Button { filter = .fighting } label: {
+                        SportChip(title: "MMA",
+                                  symbol: "figure.martial.arts",
+                                  count: vm.bouts.count,
+                                  color: .fightAccent,
+                                  selected: activeFilter == .fighting)
                     }
                 }
             }
@@ -108,19 +140,19 @@ struct LiveFeedView: View {
 
     @ViewBuilder
     private var content: some View {
-        if vm.isLoading && vm.items.isEmpty {
+        if vm.isLoading && totalCount == 0 {
             VStack(spacing: 12) {
                 ProgressView()
                 Text("Finding games…").font(.subheadline).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 80)
-        } else if vm.items.isEmpty {
+        } else if totalCount == 0 {
             VStack(spacing: 10) {
                 Image(systemName: "moon.zzz.fill")
                     .font(.system(size: 44))
                     .foregroundStyle(.secondary)
-                Text(vm.errorMessage ?? "No games on right now")
+                Text(vm.errorMessage ?? "No games or fights on right now")
                     .font(.headline)
                     .multilineTextAlignment(.center)
                 Text("Pull down to refresh.")
@@ -140,6 +172,9 @@ struct LiveFeedView: View {
                              items: vm.items.filter { $0.league.sport == sport },
                              onSelect: { selected = $0 })
             }
+            if showFighting {
+                FightingSection(bouts: vm.bouts)
+            }
         }
     }
 
@@ -150,7 +185,7 @@ struct LiveFeedView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Text("Picks are estimates from past results and injury reports, not guarantees. Sportsbook lines already reflect this information, so compare before you bet.")
+            Text("Picks are estimates from past results, records and injury reports, not guarantees. Sportsbook lines already reflect this information, so compare before you bet.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -466,6 +501,167 @@ struct GameDetailSheet: View {
                 }
             }
             .cardStyle()
+        }
+    }
+}
+
+
+// MARK: - Fighting (MMA)
+
+struct FightingSection: View {
+    let bouts: [Bout]
+
+    private var events: [String] {
+        var seen: [String] = []
+        for bout in bouts where !seen.contains(bout.eventName) { seen.append(bout.eventName) }
+        return seen
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: "figure.martial.arts")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: 34, height: 34)
+                    .background(Color.fightAccent)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text("MMA")
+                    .font(.title2.weight(.bold))
+                Spacer()
+                if bouts.contains(where: { $0.isLive }) { LiveBadge() }
+                Text("\(bouts.count)")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(events, id: \.self) { event in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(event.uppercased())
+                        .font(.caption.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 4)
+                    ForEach(bouts.filter { $0.eventName == event }) { bout in
+                        BoutCard(bout: bout)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct BoutCard: View {
+    let bout: Bout
+
+    private var accent: Color { .fightAccent }
+
+    private var prediction: FightModel.Result? {
+        bout.isFinished ? nil : FightModel.predict(bout.fighterA, bout.fighterB)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            VStack(spacing: 10) {
+                fighterRow(bout.fighterA, probability: prediction?.probabilityA)
+                fighterRow(bout.fighterB, probability: prediction?.probabilityB)
+            }
+            pick
+            Divider()
+            notes
+        }
+        .cardStyle(highlight: bout.isLive ? Color.red : nil)
+    }
+
+    private var header: some View {
+        HStack {
+            Text([bout.promotion, bout.weightClass].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption.weight(.bold))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(accent.opacity(0.16))
+                .clipShape(Capsule())
+            if let rounds = bout.scheduledRounds {
+                Text("\(rounds) rds").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if bout.isLive {
+                LiveBadge()
+                if !bout.statusText.isEmpty {
+                    Text(bout.statusText).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                }
+            } else if bout.isFinished {
+                Text("Final").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            } else {
+                Text(bout.date, format: .dateTime.weekday(.abbreviated).hour().minute())
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func fighterRow(_ fighter: Fighter, probability: Double?) -> some View {
+        HStack(spacing: 12) {
+            TeamBadge(abbreviation: fighter.initials,
+                      logoURL: fighter.headshot,
+                      colorHex: nil,
+                      fallback: accent,
+                      size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(fighter.name).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                if let record = fighter.record {
+                    Text(record).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            Spacer()
+            if bout.isFinished && fighter.isWinner {
+                Label("Won", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.green)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pick: some View {
+        if let prediction {
+            let favoriteIsA = prediction.probabilityA >= 0.5
+            let favorite = favoriteIsA ? bout.fighterA : bout.fighterB
+            let chance = Int((max(prediction.probabilityA, prediction.probabilityB) * 100).rounded())
+            VStack(alignment: .leading, spacing: 8) {
+                SplitBar(leftLabel: bout.fighterA.lastName,
+                         rightLabel: bout.fighterB.lastName,
+                         leftProbability: prediction.probabilityA,
+                         accent: accent)
+                HStack(spacing: 6) {
+                    Image(systemName: chance < 55 ? "scalemass.fill" : "target").foregroundStyle(accent)
+                    Text(chance < 55 ? "Toss-up" : "Model pick: \(favorite.name)")
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+        } else if !bout.isFinished {
+            Label("No records available for a pick", systemImage: "chart.bar")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let line = bout.marketLine {
+                Label(line, systemImage: "dollarsign.circle.fill")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            if !bout.isFinished {
+                Label(prediction?.limitedData == true
+                      ? "Pick uses career records only, and one fighter has few fights on record."
+                      : "Pick uses career records only. Style, reach, recent form and injuries aren't included.",
+                      systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }

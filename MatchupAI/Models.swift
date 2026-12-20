@@ -286,3 +286,47 @@ struct Prediction {
     var awayWinProbability: Double { 1 - homeWinProbability }
     var projectedMargin: Double { projectedHomeScore - projectedAwayScore }
 }
+
+
+// MARK: - Combat sports
+
+struct Fighter: Hashable {
+    let id: String
+    let name: String
+    let wins: Int?
+    let losses: Int?
+    let draws: Int?
+    let headshot: String?
+    let isWinner: Bool
+
+    var fights: Int { (wins ?? 0) + (losses ?? 0) + (draws ?? 0) }
+
+    var record: String? {
+        guard let wins, let losses else { return nil }
+        return "\(wins)-\(losses)-\(draws ?? 0)"
+    }
+
+    var initials: String {
+        name.split(separator: " ").compactMap { $0.first }.prefix(2).map { String($0) }.joined().uppercased()
+    }
+
+    var lastName: String {
+        name.split(separator: " ").last.map(String.init) ?? name
+    }
+}
+
+/// One fight on a card.
+struct Bout: Identifiable, Hashable {
+    let id: String
+    let promotion: String
+    let eventName: String
+    let date: Date
+    let weightClass: String?
+    let scheduledRounds: Int?
+    let statusText: String
+    let isLive: Bool
+    let isFinished: Bool
+    let fighterA: Fighter
+    let fighterB: Fighter
+    let marketLine: String?
+}

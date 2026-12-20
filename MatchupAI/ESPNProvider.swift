@@ -65,6 +65,12 @@ struct ESPNProvider: SportsDataProvider {
         return Self.parseUpcoming(json)
     }
 
+    /// Current and upcoming UFC fight cards.
+    func loadBouts() async throws -> [Bout] {
+        let json = try await fetch("https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard")
+        return Self.parseBouts(json, promotion: "UFC")
+    }
+
     // MARK: Networking
 
     private func fetch(_ urlString: String) async throws -> JSON {
@@ -196,6 +202,94 @@ struct ESPNProvider: SportsDataProvider {
                                 marketLine: line)
         }
         .sorted { $0.date < $1.date }
+    }
+
+    /// Keeps fights in the next 7 days, plus ones that finished within the last 18 hours.
+    static func parseBouts(_ json: JSON, promotion: String, now: Date = Date()) -> [Bout] {
+        guard let events = json["events"] as? [JSON] else { return [] }
+        var result: [Bout] = []
+
+        for event in events {
+            let eventName = (event["shortName"] as? String) ?? (event["name"] as? String) ?? promotion
+            guard let competitions = event["competitions"] as? [JSON] else { continue }
+
+            for competition in competitions {
+                guard let id = string(competition["id"]),
+                      let competitors = competition["competitors"] as? [JSON],
+                      competitors.count >= 2,
+                      let date = ((competition["date"] as? String) ?? (event["date"] as? String)).flatMap({ parseDate($0) })
+                else { continue }
+
+                let status = (competition["status"] as? JSON) ?? (event["status"] as? JSON)
+                let type = status?["type"] as? JSON
+                let state = (type?["state"] as? String) ?? "pre"
+                let finished = state == "post"
+                if date > now.addingTimeInterval(7 * 86_400) { continue }
+                if finished && date < now.addingTimeInterval(-18 * 3_600) { continue }
+
+                let ordered = competitors.sorted {
+                    (($0["order"] as? NSNumber)?.intValue ?? 0) < (($1["order"] as? NSNumber)?.intValue ?? 0)
+                }
+                guard let a = parseFighter(ordered[0]), let b = parseFighter(ordered[1]) else { continue }
+
+                let kind = competition["type"] as? JSON
+                let weightClass = (kind?["text"] as? String) ?? (kind?["abbreviation"] as? String)
+                let rounds = (((competition["format"] as? JSON)?["regulation"] as? JSON)?["periods"] as? NSNumber)?.intValue
+
+                var line: String?
+                if let odds = (competition["odds"] as? [JSON])?.first,
+                   let details = odds["details"] as? String, !details.isEmpty {
+                    line = details
+                }
+
+                result.append(Bout(id: id,
+                                   promotion: promotion,
+                                   eventName: eventName,
+                                   date: date,
+                                   weightClass: weightClass,
+                                   scheduledRounds: rounds,
+                                   statusText: (type?["shortDetail"] as? String) ?? (type?["description"] as? String) ?? "",
+                                   isLive: state == "in",
+                                   isFinished: finished,
+                                   fighterA: a,
+                                   fighterB: b,
+                                   marketLine: line))
+            }
+        }
+
+        return result.sorted { x, y in
+            if x.isLive != y.isLive { return x.isLive }
+            return x.date < y.date
+        }
+    }
+
+    private static func parseFighter(_ competitor: JSON) -> Fighter? {
+        let athlete = competitor["athlete"] as? JSON
+        guard let id = string(athlete?["id"]) ?? string(competitor["id"]) else { return nil }
+        let name = (athlete?["displayName"] as? String) ?? (athlete?["fullName"] as? String) ?? "Fighter"
+
+        var headshot = athlete?["headshot"] as? String
+        if headshot == nil { headshot = (athlete?["headshot"] as? JSON)?["href"] as? String }
+
+        var wins: Int?
+        var losses: Int?
+        var draws: Int?
+        if let summary = (competitor["records"] as? [JSON])?.first?["summary"] as? String {
+            let numbers = summary.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+            if numbers.count >= 2 {
+                wins = numbers[0]
+                losses = numbers[1]
+                draws = numbers.count >= 3 ? numbers[2] : 0
+            }
+        }
+
+        return Fighter(id: id,
+                       name: name,
+                       wins: wins,
+                       losses: losses,
+                       draws: draws,
+                       headshot: headshot,
+                       isWinner: (competitor["winner"] as? Bool) ?? false)
     }
 
     /// Rosters come either as a flat list (basketball) or grouped by position (football).

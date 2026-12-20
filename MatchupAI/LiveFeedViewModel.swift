@@ -27,6 +27,7 @@ private struct LeagueModel {
 @MainActor
 final class LiveFeedViewModel: ObservableObject {
     @Published private(set) var items: [FeedItem] = []
+    @Published private(set) var bouts: [Bout] = []
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     @Published private(set) var lastUpdated: Date?
@@ -45,7 +46,8 @@ final class LiveFeedViewModel: ObservableObject {
         defer { isLoading = false }
         let provider = self.provider
 
-        // 1. Today's games in every league.
+        // 1. Fight cards, then today's games in every league.
+        let fetchedBouts = try? await provider.loadBouts()
         var fetched: [League: [UpcomingGame]] = [:]
         await withTaskGroup(of: (League, [UpcomingGame]?).self) { group in
             for league in League.allCases {
@@ -55,12 +57,13 @@ final class LiveFeedViewModel: ObservableObject {
                 if let games { fetched[league] = games }
             }
         }
-        guard !fetched.isEmpty else {
+        guard !fetched.isEmpty || fetchedBouts != nil else {
             errorMessage = "Couldn't reach the sports server. Check your connection, then pull down to retry."
             return
         }
         errorMessage = nil
         slates = fetched
+        bouts = fetchedBouts ?? []
 
         // 2. Team history, only for leagues with games and only when missing or stale.
         let now = Date()
