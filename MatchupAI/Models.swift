@@ -24,7 +24,7 @@ enum Sport: String, CaseIterable, Codable, Identifiable {
         case .basketball: return "basketball.fill"
         case .football: return "football.fill"
         case .soccer: return "soccerball"
-        case .hockey: return "hockey.puck.fill"
+        case .hockey: return "figure.hockey"
         case .baseball: return "baseball.fill"
         }
     }
@@ -138,28 +138,35 @@ enum Sport: String, CaseIterable, Codable, Identifiable {
 
 /// A real league the app can load. Each one maps onto a `Sport` for model tuning.
 enum League: String, CaseIterable, Identifiable {
-    case nba, nfl, nhl, mlb, epl, mls
+    case nba, wnba, nfl, mlb, nhl
+    case epl, laLiga, bundesliga, serieA, ligue1, mls, ucl
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
         case .nba: return "NBA"
+        case .wnba: return "WNBA"
         case .nfl: return "NFL"
-        case .nhl: return "NHL"
         case .mlb: return "MLB"
+        case .nhl: return "NHL"
         case .epl: return "Premier League"
+        case .laLiga: return "La Liga"
+        case .bundesliga: return "Bundesliga"
+        case .serieA: return "Serie A"
+        case .ligue1: return "Ligue 1"
         case .mls: return "MLS"
+        case .ucl: return "Champions League"
         }
     }
 
     var sport: Sport {
         switch self {
-        case .nba: return .basketball
+        case .nba, .wnba: return .basketball
         case .nfl: return .football
-        case .nhl: return .hockey
         case .mlb: return .baseball
-        case .epl, .mls: return .soccer
+        case .nhl: return .hockey
+        case .epl, .laLiga, .bundesliga, .serieA, .ligue1, .mls, .ucl: return .soccer
         }
     }
 
@@ -167,11 +174,17 @@ enum League: String, CaseIterable, Identifiable {
     var espnPath: String {
         switch self {
         case .nba: return "basketball/nba"
+        case .wnba: return "basketball/wnba"
         case .nfl: return "football/nfl"
-        case .nhl: return "hockey/nhl"
         case .mlb: return "baseball/mlb"
+        case .nhl: return "hockey/nhl"
         case .epl: return "soccer/eng.1"
+        case .laLiga: return "soccer/esp.1"
+        case .bundesliga: return "soccer/ger.1"
+        case .serieA: return "soccer/ita.1"
+        case .ligue1: return "soccer/fra.1"
         case .mls: return "soccer/usa.1"
+        case .ucl: return "soccer/uefa.champions"
         }
     }
 }
@@ -218,6 +231,10 @@ struct UpcomingGame: Identifiable, Hashable {
     let awayName: String
     let homeAbbr: String
     let awayAbbr: String
+    let homeLogo: String?
+    let awayLogo: String?
+    let homeColor: String?
+    let awayColor: String?
     let statusText: String
     let isLive: Bool
     let homeScore: Int?

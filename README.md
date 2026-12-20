@@ -6,7 +6,7 @@ It ships with **fictional sample teams** so it runs immediately. Swap in real da
 
 ## What the app shows
 
-The home screen (**Games Now**) lists every game in progress or still to play today across the NBA, NFL, NHL, MLB, Premier League and MLS. Each card shows the live score, the model's pick, the sportsbook line when ESPN has one, and the injury report for both teams. It refreshes every minute; pull down to force a full reload. The sliders button opens the **Matchup lab** for picking any two teams, editing player ratings and tuning the model.
+The home screen (**Games Now**) lists every game in progress or still to play today across the NBA, WNBA, NFL, MLB, NHL, Premier League, La Liga, Bundesliga, Serie A, Ligue 1, MLS and the Champions League, grouped by sport with filter chips at the top. Each card shows the live score, the model's pick, the sportsbook line when ESPN has one, and the injury report for both teams. It refreshes every minute; pull down to force a full reload. The sliders button opens the **Matchup lab** for picking any two teams, editing player ratings and tuning the model.
 
 ## Run it
 
@@ -42,7 +42,7 @@ In the app:
 
 ## Real data
 
-The app loads real teams, finished games and rosters from ESPN's public, unofficial API (no key needed) for the NBA, NFL, NHL, MLB, Premier League and MLS. Pick a league at the top of the screen.
+The app loads real teams, finished games and rosters from ESPN's public, unofficial API (no key needed) for the leagues above. In the Matchup lab, pick a league at the top of the screen.
 
 - **Games and teams** are real and drive the Elo, form and head-to-head signals.
 - **Injuries** are real: players ESPN lists as "Out" are marked unavailable.

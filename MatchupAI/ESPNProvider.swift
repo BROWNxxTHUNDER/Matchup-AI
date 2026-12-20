@@ -136,6 +136,7 @@ struct ESPNProvider: SportsDataProvider {
     }
 
     static func parseUpcoming(_ json: JSON) -> [UpcomingGame] {
+        typealias Side = (id: String, name: String, abbr: String, score: Int?, logo: String?, color: String?)
         guard let events = json["events"] as? [JSON] else { return [] }
         return events.compactMap { event -> UpcomingGame? in
             guard let id = string(event["id"]),
@@ -149,16 +150,19 @@ struct ESPNProvider: SportsDataProvider {
             let state = (type?["state"] as? String) ?? "pre"
             guard state != "post" else { return nil }
 
-            var home: (id: String, name: String, abbr: String, score: Int?)?
-            var away: (id: String, name: String, abbr: String, score: Int?)?
+            var home: Side?
+            var away: Side?
             for competitor in competitors {
                 guard let team = competitor["team"] as? JSON, let teamID = string(team["id"]) else { continue }
                 let name = (team["displayName"] as? String) ?? (team["name"] as? String) ?? "Team \(teamID)"
                 let abbr = (team["abbreviation"] as? String) ?? String(name.prefix(3)).uppercased()
-                let entry = (id: teamID, name: name, abbr: abbr, score: parseScore(competitor["score"]))
+                let logo = (team["logo"] as? String) ?? ((team["logos"] as? [JSON])?.first?["href"] as? String)
+                let side: Side = (id: teamID, name: name, abbr: abbr,
+                                  score: parseScore(competitor["score"]),
+                                  logo: logo, color: team["color"] as? String)
                 switch competitor["homeAway"] as? String {
-                case "home": home = entry
-                case "away": away = entry
+                case "home": home = side
+                case "away": away = side
                 default: break
                 }
             }
@@ -181,6 +185,10 @@ struct ESPNProvider: SportsDataProvider {
                                 awayName: a.name,
                                 homeAbbr: h.abbr,
                                 awayAbbr: a.abbr,
+                                homeLogo: h.logo,
+                                awayLogo: a.logo,
+                                homeColor: h.color,
+                                awayColor: a.color,
                                 statusText: (type?["shortDetail"] as? String) ?? "",
                                 isLive: live,
                                 homeScore: live ? h.score : nil,
