@@ -59,6 +59,12 @@ struct ESPNProvider: SportsDataProvider {
         return SportDataset(teams: teams, games: games, players: players)
     }
 
+    /// Today's slate (or the current week for the NFL): scheduled and in-progress games.
+    func loadUpcoming(for league: League) async throws -> [UpcomingGame] {
+        let json = try await fetch("https://site.api.espn.com/apis/site/v2/sports/\(league.espnPath)/scoreboard")
+        return Self.parseUpcoming(json)
+    }
+
     // MARK: Networking
 
     private func fetch(_ urlString: String) async throws -> JSON {
@@ -127,6 +133,55 @@ struct ESPNProvider: SportsDataProvider {
                         awayScore: aS,
                         neutralSite: (competition["neutralSite"] as? Bool) ?? false)
         }
+    }
+
+    static func parseUpcoming(_ json: JSON) -> [UpcomingGame] {
+        guard let events = json["events"] as? [JSON] else { return [] }
+        return events.compactMap { event -> UpcomingGame? in
+            guard let id = string(event["id"]),
+                  let dateString = event["date"] as? String,
+                  let date = parseDate(dateString),
+                  let competition = (event["competitions"] as? [JSON])?.first,
+                  let competitors = competition["competitors"] as? [JSON] else { return nil }
+
+            let status = (competition["status"] as? JSON) ?? (event["status"] as? JSON)
+            let type = status?["type"] as? JSON
+            let state = (type?["state"] as? String) ?? "pre"
+            guard state != "post" else { return nil }
+
+            var homeID: String?
+            var awayID: String?
+            var homeScore: Int?
+            var awayScore: Int?
+            for competitor in competitors {
+                guard let teamID = string((competitor["team"] as? JSON)?["id"]) else { continue }
+                switch competitor["homeAway"] as? String {
+                case "home": homeID = teamID; homeScore = parseScore(competitor["score"])
+                case "away": awayID = teamID; awayScore = parseScore(competitor["score"])
+                default: break
+                }
+            }
+            guard let h = homeID, let a = awayID else { return nil }
+
+            var line: String?
+            if let odds = (competition["odds"] as? [JSON])?.first {
+                var parts: [String] = []
+                if let details = odds["details"] as? String, !details.isEmpty { parts.append(details) }
+                if let total = string(odds["overUnder"]) { parts.append("O/U \(total)") }
+                if !parts.isEmpty { line = parts.joined(separator: " · ") }
+            }
+
+            return UpcomingGame(id: id,
+                                date: date,
+                                homeTeamID: h,
+                                awayTeamID: a,
+                                statusText: (type?["shortDetail"] as? String) ?? "",
+                                isLive: state == "in",
+                                homeScore: state == "in" ? homeScore : nil,
+                                awayScore: state == "in" ? awayScore : nil,
+                                marketLine: line)
+        }
+        .sorted { $0.date < $1.date }
     }
 
     /// Rosters come either as a flat list (basketball) or grouped by position (football).

@@ -12,6 +12,7 @@ final class MatchupViewModel: ObservableObject {
     @Published var weights = ModelWeights() {
         didSet { rebuildModel() }
     }
+    @Published private(set) var upcoming: [UpcomingGame] = []
     @Published private(set) var backtest: BacktestResult?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
@@ -72,14 +73,35 @@ final class MatchupViewModel: ObservableObject {
             homeTeamID = teams.first?.id ?? ""
             awayTeamID = teams.dropFirst().first?.id ?? ""
             rebuildModel()
+            let teamIDs = Set(teams.map { $0.id })
+            let slate = (try? await provider.loadUpcoming(for: requested)) ?? []
+            if requested == league {
+                upcoming = slate.filter { teamIDs.contains($0.homeTeamID) && teamIDs.contains($0.awayTeamID) }
+            }
         } catch {
             guard requested == league else { return }
             teams = []
             games = []
+            upcoming = []
             rosters = [:]
             errorMessage = error.localizedDescription
         }
         isLoading = false
+    }
+
+    /// Prediction for any listed game, using the same model and current roster edits.
+    func quickPrediction(for game: UpcomingGame) -> Prediction? {
+        state.predict(homeID: game.homeTeamID,
+                      awayID: game.awayTeamID,
+                      homePlayers: rosters[game.homeTeamID] ?? [],
+                      awayPlayers: rosters[game.awayTeamID] ?? [],
+                      neutralSite: false)
+    }
+
+    func selectMatchup(_ game: UpcomingGame) {
+        homeTeamID = game.homeTeamID
+        awayTeamID = game.awayTeamID
+        neutralSite = false
     }
 
     func swapTeams() {

@@ -206,6 +206,20 @@ struct Game: Identifiable, Codable, Hashable {
     var neutralSite: Bool = false
 }
 
+/// A game that hasn't finished: scheduled or in progress.
+struct UpcomingGame: Identifiable, Hashable {
+    let id: String
+    let date: Date
+    let homeTeamID: String
+    let awayTeamID: String
+    let statusText: String
+    let isLive: Bool
+    let homeScore: Int?
+    let awayScore: Int?
+    /// Sportsbook line as ESPN reports it (for example "BOS -5.5 · O/U 221.5"), if any.
+    let marketLine: String?
+}
+
 /// Everything a data provider hands back for one sport.
 struct SportDataset {
     var teams: [Team]

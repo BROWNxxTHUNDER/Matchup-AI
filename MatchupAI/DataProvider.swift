@@ -6,6 +6,12 @@ import Foundation
 /// The rest of the app only talks to this protocol.
 protocol SportsDataProvider {
     func loadDataset(for league: League) async throws -> SportDataset
+    func loadUpcoming(for league: League) async throws -> [UpcomingGame]
+}
+
+extension SportsDataProvider {
+    /// Providers without a live schedule just return nothing.
+    func loadUpcoming(for league: League) async throws -> [UpcomingGame] { [] }
 }
 
 // MARK: - Sample provider (fictional teams)
