@@ -1,0 +1,30 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build unsigned archive
+        run: |
+          xcodebuild archive \
+            -project MatchupAI.xcodeproj \
+            -scheme MatchupAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$RUNNER_TEMP/MatchupAI.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/MatchupAI.xcarchive/Products/Applications/MatchupAI.app" Payload/
+          zip -qr MatchupAI.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MatchupAI-ipa
+          path: MatchupAI.ipa
