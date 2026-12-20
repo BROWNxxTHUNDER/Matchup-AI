@@ -149,19 +149,20 @@ struct ESPNProvider: SportsDataProvider {
             let state = (type?["state"] as? String) ?? "pre"
             guard state != "post" else { return nil }
 
-            var homeID: String?
-            var awayID: String?
-            var homeScore: Int?
-            var awayScore: Int?
+            var home: (id: String, name: String, abbr: String, score: Int?)?
+            var away: (id: String, name: String, abbr: String, score: Int?)?
             for competitor in competitors {
-                guard let teamID = string((competitor["team"] as? JSON)?["id"]) else { continue }
+                guard let team = competitor["team"] as? JSON, let teamID = string(team["id"]) else { continue }
+                let name = (team["displayName"] as? String) ?? (team["name"] as? String) ?? "Team \(teamID)"
+                let abbr = (team["abbreviation"] as? String) ?? String(name.prefix(3)).uppercased()
+                let entry = (id: teamID, name: name, abbr: abbr, score: parseScore(competitor["score"]))
                 switch competitor["homeAway"] as? String {
-                case "home": homeID = teamID; homeScore = parseScore(competitor["score"])
-                case "away": awayID = teamID; awayScore = parseScore(competitor["score"])
+                case "home": home = entry
+                case "away": away = entry
                 default: break
                 }
             }
-            guard let h = homeID, let a = awayID else { return nil }
+            guard let h = home, let a = away else { return nil }
 
             var line: String?
             if let odds = (competition["odds"] as? [JSON])?.first {
@@ -171,14 +172,19 @@ struct ESPNProvider: SportsDataProvider {
                 if !parts.isEmpty { line = parts.joined(separator: " · ") }
             }
 
+            let live = state == "in"
             return UpcomingGame(id: id,
                                 date: date,
-                                homeTeamID: h,
-                                awayTeamID: a,
+                                homeTeamID: h.id,
+                                awayTeamID: a.id,
+                                homeName: h.name,
+                                awayName: a.name,
+                                homeAbbr: h.abbr,
+                                awayAbbr: a.abbr,
                                 statusText: (type?["shortDetail"] as? String) ?? "",
-                                isLive: state == "in",
-                                homeScore: state == "in" ? homeScore : nil,
-                                awayScore: state == "in" ? awayScore : nil,
+                                isLive: live,
+                                homeScore: live ? h.score : nil,
+                                awayScore: live ? a.score : nil,
                                 marketLine: line)
         }
         .sorted { $0.date < $1.date }
@@ -203,16 +209,17 @@ struct ESPNProvider: SportsDataProvider {
                   let name = (athlete["displayName"] as? String) ?? (athlete["fullName"] as? String) else { return nil }
             let position = ((athlete["position"] as? JSON)?["abbreviation"] as? String) ?? "-"
             let injuries = (athlete["injuries"] as? [JSON]) ?? []
-            let isOut = injuries.contains { injury in
-                let status = (injury["status"] as? String) ?? ((injury["type"] as? JSON)?["description"] as? String) ?? ""
-                return status.lowercased().contains("out")
+            let statuses = injuries.compactMap { injury -> String? in
+                (injury["status"] as? String) ?? ((injury["type"] as? JSON)?["description"] as? String)
             }
+            let isOut = statuses.contains { $0.lowercased().contains("out") }
             return Player(id: "\(teamID)-\(id)",
                           teamID: teamID,
                           name: name,
                           position: position,
                           rating: 60,
-                          isAvailable: !isOut)
+                          isAvailable: !isOut,
+                          injuryNote: statuses.first)
         }
     }
 

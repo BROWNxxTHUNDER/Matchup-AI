@@ -194,6 +194,8 @@ struct Player: Identifiable, Codable, Hashable {
     /// EPA, ratings from a video game, your own scouting) onto this scale.
     var rating: Int
     var isAvailable: Bool = true
+    /// Injury report status such as "Out" or "Day-To-Day"; nil when healthy.
+    var injuryNote: String? = nil
 }
 
 struct Game: Identifiable, Codable, Hashable {
@@ -212,6 +214,10 @@ struct UpcomingGame: Identifiable, Hashable {
     let date: Date
     let homeTeamID: String
     let awayTeamID: String
+    let homeName: String
+    let awayName: String
+    let homeAbbr: String
+    let awayAbbr: String
     let statusText: String
     let isLive: Bool
     let homeScore: Int?

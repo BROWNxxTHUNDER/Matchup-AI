@@ -4,6 +4,10 @@ An iOS app (SwiftUI, iOS 16+, Xcode 15+) that estimates who wins a game in baske
 
 It ships with **fictional sample teams** so it runs immediately. Swap in real data by implementing one protocol (see below).
 
+## What the app shows
+
+The home screen (**Games Now**) lists every game in progress or still to play today across the NBA, NFL, NHL, MLB, Premier League and MLS. Each card shows the live score, the model's pick, the sportsbook line when ESPN has one, and the injury report for both teams. It refreshes every minute; pull down to force a full reload. The sliders button opens the **Matchup lab** for picking any two teams, editing player ratings and tuning the model.
+
 ## Run it
 
 **Option A: XcodeGen (fastest)**
