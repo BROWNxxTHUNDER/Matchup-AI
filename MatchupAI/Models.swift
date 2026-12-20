@@ -134,6 +134,48 @@ enum Sport: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+// MARK: - Real leagues
+
+/// A real league the app can load. Each one maps onto a `Sport` for model tuning.
+enum League: String, CaseIterable, Identifiable {
+    case nba, nfl, nhl, mlb, epl, mls
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .nba: return "NBA"
+        case .nfl: return "NFL"
+        case .nhl: return "NHL"
+        case .mlb: return "MLB"
+        case .epl: return "Premier League"
+        case .mls: return "MLS"
+        }
+    }
+
+    var sport: Sport {
+        switch self {
+        case .nba: return .basketball
+        case .nfl: return .football
+        case .nhl: return .hockey
+        case .mlb: return .baseball
+        case .epl, .mls: return .soccer
+        }
+    }
+
+    /// Path segment used by ESPN's public API.
+    var espnPath: String {
+        switch self {
+        case .nba: return "basketball/nba"
+        case .nfl: return "football/nfl"
+        case .nhl: return "hockey/nhl"
+        case .mlb: return "baseball/mlb"
+        case .epl: return "soccer/eng.1"
+        case .mls: return "soccer/usa.1"
+        }
+    }
+}
+
 // MARK: - Core data
 
 struct Team: Identifiable, Codable, Hashable {

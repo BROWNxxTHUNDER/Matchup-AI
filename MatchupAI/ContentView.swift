@@ -36,16 +36,16 @@ struct ContentView: View {
     private var sportPicker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(Sport.allCases) { sport in
+                ForEach(League.allCases) { league in
                     Button {
-                        vm.selectSport(sport)
+                        vm.selectLeague(league)
                     } label: {
-                        Label(sport.displayName, systemImage: sport.symbol)
+                        Label(league.displayName, systemImage: league.sport.symbol)
                             .font(.subheadline.weight(.medium))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 8)
-                            .background(vm.sport == sport ? Color.accentColor : Color.secondary.opacity(0.15))
-                            .foregroundColor(vm.sport == sport ? .white : .primary)
+                            .background(vm.league == league ? Color.accentColor : Color.secondary.opacity(0.15))
+                            .foregroundColor(vm.league == league ? .white : .primary)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -55,14 +55,17 @@ struct ContentView: View {
     }
 
     private var sampleBanner: some View {
-        Label("Sample data: fictional teams and made-up games. Connect a real data provider for real predictions.",
-              systemImage: "info.circle")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.secondary.opacity(0.1))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Sample mode: fictional teams and made-up games.", systemImage: "info.circle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button("Switch back to real data") { vm.setSampleMode(false) }
+                .font(.footnote.weight(.semibold))
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.1))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private var matchupCard: some View {
@@ -99,9 +102,16 @@ struct ContentView: View {
     @ViewBuilder
     private var resultSection: some View {
         if vm.isLoading {
-            ProgressView("Loading games…").padding()
+            ProgressView("Loading \(vm.league.displayName) games…").padding()
         } else if let error = vm.errorMessage {
-            Text(error).foregroundStyle(.red)
+            VStack(spacing: 10) {
+                Text("Couldn't load \(vm.league.displayName) data").font(.headline)
+                Text(error).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Button("Try again") { Task { await vm.load() } }
+                    .buttonStyle(.borderedProminent)
+                Button("Use sample data instead") { vm.setSampleMode(true) }
+            }
+            .padding()
         } else if let prediction = vm.prediction,
                   let home = vm.team(withID: prediction.homeTeamID),
                   let away = vm.team(withID: prediction.awayTeamID) {

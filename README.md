@@ -36,23 +36,15 @@ In the app:
 - **Rosters** (people icon): toggle players out or edit ratings and the prediction updates live.
 - **Model** (sliders icon): change signal weights and see a back-test, replaying the season and checking whether the model beats "always pick the home team".
 
-## Plugging in real data
+## Real data
 
-Implement `SportsDataProvider` in `DataProvider.swift`:
+The app loads real teams, finished games and rosters from ESPN's public, unofficial API (no key needed) for the NBA, NFL, NHL, MLB, Premier League and MLS. Pick a league at the top of the screen.
 
-```swift
-struct MyProvider: SportsDataProvider {
-    func loadDataset(for sport: Sport) async throws -> SportDataset {
-        // fetch from your API/CSV, then return teams, games and players
-    }
-}
-```
-
-then change `MatchupViewModel(provider: MyProvider())`. You need:
-- **Games**: date, home team, away team, final scores
-- **Players** (optional): a 0-99 rating per player, plus availability. Map any stat you like (PER, WAR, EPA, etc.) onto that scale.
-
-Free and paid sports APIs exist for most leagues; check each one's terms and rate limits before relying on it.
+- **Games and teams** are real and drive the Elo, form and head-to-head signals.
+- **Injuries** are real: players ESPN lists as "Out" are marked unavailable.
+- **Player ratings are not provided by ESPN's roster feed**, so every player starts at a neutral 60. Open the roster editor (people icon) to set ratings for the stars; until you do, the player signal only reflects who is out, not how good they are.
+- If the network call fails or a league is in its off-season, the app offers a **sample data** mode with fictional teams.
+- The API is unofficial and can change without notice. To use a different source, implement `SportsDataProvider` (see `DataProvider.swift`) and pass it to `MatchupViewModel(provider:)`.
 
 ## Tuning ideas
 

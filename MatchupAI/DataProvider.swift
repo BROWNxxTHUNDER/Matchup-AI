@@ -5,7 +5,7 @@ import Foundation
 /// Implement this to plug in real data (a sports API, a CSV you bundle, your own server).
 /// The rest of the app only talks to this protocol.
 protocol SportsDataProvider {
-    func loadDataset(for sport: Sport) async throws -> SportDataset
+    func loadDataset(for league: League) async throws -> SportDataset
 }
 
 // MARK: - Sample provider (fictional teams)
@@ -13,8 +13,8 @@ protocol SportsDataProvider {
 /// Generates a deterministic, *fictional* season so the app works out of the box.
 /// Teams have hidden strengths, so the model has something real to discover.
 struct SampleDataProvider: SportsDataProvider {
-    func loadDataset(for sport: Sport) async throws -> SportDataset {
-        SampleDataGenerator.generate(sport: sport)
+    func loadDataset(for league: League) async throws -> SportDataset {
+        SampleDataGenerator.generate(sport: league.sport)
     }
 }
 

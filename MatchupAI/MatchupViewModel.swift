@@ -2,7 +2,7 @@ import SwiftUI
 
 @MainActor
 final class MatchupViewModel: ObservableObject {
-    @Published private(set) var sport: Sport = .basketball
+    @Published private(set) var league: League = .nba
     @Published private(set) var teams: [Team] = []
     @Published private(set) var games: [Game] = []
     @Published var rosters: [String: [Player]] = [:]
@@ -15,14 +15,16 @@ final class MatchupViewModel: ObservableObject {
     @Published private(set) var backtest: BacktestResult?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
+    @Published private(set) var usingSampleData = false
     @Published private var state: ModelState
 
-    private let provider: SportsDataProvider
-    let usingSampleData: Bool
+    private let liveProvider: SportsDataProvider
+    private let sampleProvider: SportsDataProvider = SampleDataProvider()
 
-    init(provider: SportsDataProvider = SampleDataProvider()) {
-        self.provider = provider
-        self.usingSampleData = provider is SampleDataProvider
+    var sport: Sport { league.sport }
+
+    init(provider: SportsDataProvider = ESPNProvider()) {
+        self.liveProvider = provider
         self.state = ModelState(sport: .basketball)
     }
 
@@ -44,17 +46,25 @@ final class MatchupViewModel: ObservableObject {
 
     // MARK: Actions
 
-    func selectSport(_ newSport: Sport) {
-        guard newSport != sport else { return }
-        sport = newSport
+    func selectLeague(_ newLeague: League) {
+        guard newLeague != league else { return }
+        league = newLeague
+        Task { await load() }
+    }
+
+    func setSampleMode(_ enabled: Bool) {
+        usingSampleData = enabled
         Task { await load() }
     }
 
     func load() async {
         isLoading = true
         errorMessage = nil
+        let provider = usingSampleData ? sampleProvider : liveProvider
+        let requested = league
         do {
-            let dataset = try await provider.loadDataset(for: sport)
+            let dataset = try await provider.loadDataset(for: requested)
+            guard requested == league else { return } // user switched leagues mid-load
             teams = dataset.teams.sorted { $0.name < $1.name }
             games = dataset.games
             rosters = Dictionary(grouping: dataset.players, by: { $0.teamID })
@@ -63,7 +73,11 @@ final class MatchupViewModel: ObservableObject {
             awayTeamID = teams.dropFirst().first?.id ?? ""
             rebuildModel()
         } catch {
-            errorMessage = "Couldn't load data: \(error.localizedDescription)"
+            guard requested == league else { return }
+            teams = []
+            games = []
+            rosters = [:]
+            errorMessage = error.localizedDescription
         }
         isLoading = false
     }
